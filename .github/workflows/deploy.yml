@@ -1,0 +1,32 @@
+name: Build and Deploy Java App
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up JDK 11
+      uses: actions/setup-java@v3
+      with:
+        java-version: '11'
+        distribution: 'temurin'
+
+    - name: Build WAR with Maven
+      run: mvn -B clean package --file pom.xml
+
+    - name: Build Docker image
+      run: docker build -t ${{ secrets.DOCKERHUB_USERNAME }}/aws-cicd-pipeline:${{ github.sha }} .
+
+    - name: Push Docker image
+      run: |
+        echo "${{ secrets.DOCKERHUB_TOKEN }}" | docker login -u "${{ secrets.DOCKERHUB_USERNAME }}" --password-stdin
+        docker push ${{ secrets.DOCKERHUB_USERNAME }}/aws-cicd-pipeline:${{ github.sha }}
+        docker tag ${{ secrets.DOCKERHUB_USERNAME }}/aws-cicd-pipeline:${{ github.sha }} ${{ secrets.DOCKERHUB_USERNAME }}/aws-cicd-pipeline:latest
+        docker push ${{ secrets.DOCKERHUB_USERNAME }}/aws-cicd-pipeline:latest
